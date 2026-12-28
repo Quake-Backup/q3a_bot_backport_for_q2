@@ -2145,12 +2145,25 @@ bot_moveresult_t BotFinishTravel_Jump(bot_movestate_t *ms, aas_reachability_t *r
 //===========================================================================
 bot_moveresult_t BotTravel_Ladder(bot_movestate_t *ms, aas_reachability_t *reach)
 {
-	//float dist, speed;
-	vec3_t dir, viewdir;//, hordir;
+	float dist;
+	vec3_t dir, viewdir, hordir;
 	vec3_t origin = {0, 0, 0};
 //	vec3_t up = {0, 0, 1};
 	bot_moveresult_t_cleared( result );
 
+	//Q2: on foot to the ladder.  Quake III's bots look at it and run forward,
+	//but it takes them time to turn, and in a fight they look at the enemy: on
+	//leray35 most of them ran past the ladder and off the edge
+	VectorSubtract(reach->start, ms->origin, hordir);
+	hordir[2] = 0;
+	dist = VectorNormalize(hordir);
+	if ((ms->moveflags & MFL_ONGROUND) && !(ms->moveflags & MFL_AGAINSTLADDER) && dist > 8)
+	{
+		BotCheckBlocked(ms, hordir, true, &result);
+		EA_Move(ms->client, hordir, dist > 64 ? 400 : 100 + 4 * dist);
+		VectorCopy(hordir, result.movedir);
+		return result;
+	} //end if
 	//
 //	if ((ms->moveflags & MFL_AGAINSTLADDER))
 		//NOTE: not a good idea for ladders starting in water
