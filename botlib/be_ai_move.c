@@ -90,6 +90,7 @@ typedef struct bot_movestate_s
 #define AVOIDREACH
 #define AVOIDREACH_TIME			6		//avoid links for 6 seconds after use
 #define AVOIDREACH_TRIES		4
+#define ROUTE_EQUALTIME				5		//hundredths of a second
 //prediction times
 #define PREDICTIONTIME_JUMP	3		//in seconds
 #define PREDICTIONTIME_MOVE	2		//in seconds
@@ -771,7 +772,7 @@ int BotGetReachabilityToGoal(vec3_t origin, int areanum,
 									  bot_goal_t *goal, int travelflags,
 									  struct bot_avoidspot_s *avoidspots, int numavoidspots, int *flags)
 {
-	int i, t, besttime, bestreachnum, reachnum;
+	int i, t, walk, besttime, bestwalk, bestreachnum, reachnum;
 	aas_reachability_t reach;
 
 	//if not in a valid area
@@ -783,6 +784,7 @@ int BotGetReachabilityToGoal(vec3_t origin, int areanum,
 	} //end if
 	//use the routing to find the next area to go to
 	besttime = 0;
+	bestwalk = 0;
 	bestreachnum = 0;
 	//
 	for (reachnum = AAS_NextAreaReachability(areanum, 0); reachnum;
@@ -826,10 +828,16 @@ int BotGetReachabilityToGoal(vec3_t origin, int areanum,
 		}
 		//add the travel time towards the area
 		t += reach.traveltime;// + AAS_AreaTravelTime(areanum, origin, reach.start);
+		//Q2: of two as good as equal the nearer one.  On border bots ran down a
+		//ramp to its last corner, because the drop beside it is lower there,
+		//and slid off the mountain
+		walk = AAS_AreaTravelTime(areanum, origin, reach.start);
 		//if the travel time is better than the ones already found
-		if (!besttime || t < besttime)
+		if (!besttime || t < besttime - ROUTE_EQUALTIME ||
+			(t <= besttime + ROUTE_EQUALTIME && t + walk < besttime + bestwalk))
 		{
 			besttime = t;
+			bestwalk = walk;
 			bestreachnum = reachnum;
 		} //end if
 	} //end for
